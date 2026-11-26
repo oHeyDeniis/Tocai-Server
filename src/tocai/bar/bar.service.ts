@@ -13,7 +13,7 @@ export class BarService implements OnModuleInit {
 
     async createTables(): Promise<void> {
         // Garante que foreign keys funcionem no SQLite (se for Postgres/MySQL, o banco já impõe por padrão)
-        
+
     }
 
     async registerBar(data: {
@@ -126,6 +126,76 @@ export class BarService implements OnModuleInit {
 
         const rows = await this.db.all(sql, params);
         return (rows ?? []) as BarShow[];
+    }
+    async getBarByUuid(uuid: string): Promise<Omit<Bar, "password">> {
+        const sql = `
+    SELECT uuid, owner, name, cnpj, address, email, latitude, longitude
+    FROM bar
+    WHERE uuid = ?
+  `;
+        const rows = await this.db.all(sql, [uuid]);
+
+        if (!rows || rows.length === 0) {
+            throw new NotFoundException("Bar não encontrado.");
+        }
+
+        return rows[0] as Omit<Bar, "password">;
+    }
+
+    async updateBar(
+        uuid: string,
+        data: {
+            name?: string;
+            owner?: string;
+            cnpj?: string;
+            address?: string;
+            latitude?: number;
+            longitude?: number;
+        },
+    ): Promise<Omit<Bar, "password">> {
+        const current = await this.getBarByUuid(uuid);
+
+        const nextName = data.name ?? current.name;
+        const nextOwner = data.owner ?? current.owner;
+        const nextCnpj = data.cnpj ?? current.cnpj;
+        const nextAddress = data.address ?? current.address;
+        const nextLatitude = data.latitude ?? current.latitude;
+        const nextLongitude = data.longitude ?? current.longitude;
+
+        const sql = `
+    UPDATE bar
+    SET name = ?, owner = ?, cnpj = ?, address = ?, latitude = ?, longitude = ?
+    WHERE uuid = ?
+  `;
+
+        await this.db.run(sql, [
+            nextName,
+            nextOwner,
+            nextCnpj,
+            nextAddress,
+            nextLatitude,
+            nextLongitude,
+            uuid,
+        ]);
+
+        return this.getBarByUuid(uuid);
+    }
+    async updateShowStatus(
+        showUuid: string,
+        barUuid: string,
+        isFinished: boolean,
+    ): Promise<BarShow> {
+        const show = await this.getShow(showUuid, barUuid);
+
+        await this.db.run(
+            "UPDATE bar_shows SET is_finished = ? WHERE uuid = ? AND bar_uuid = ?",
+            [isFinished ? 1 : 0, showUuid, barUuid],
+        );
+
+        return {
+            ...show,
+            is_finished: isFinished,
+        };
     }
     generateUUID(): string {
         return randomUUID();

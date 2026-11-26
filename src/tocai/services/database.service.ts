@@ -44,7 +44,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
                     uuid TEXT PRIMARY KEY NOT NULL,
                     name TEXT,
                     cpf TEXT,
-                    "desc" TEXT,
+                    desc TEXT,
                     password TEXT,
                     email TEXT UNIQUE
                 )
@@ -66,6 +66,16 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
                 )
             `;
 
+    const sqlRepertoire = `
+  CREATE TABLE IF NOT EXISTS singer_repertoire (
+    uuid TEXT PRIMARY KEY NOT NULL,
+    singer_uuid TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist TEXT NOT NULL DEFAULT '',
+    FOREIGN KEY (singer_uuid) REFERENCES singer(uuid) ON DELETE CASCADE ON UPDATE CASCADE
+  )
+`;
+    await this.run(sqlRepertoire);
     await this.db.run(sqlBar);
     await this.db.run(sqlSinger);
     await this.db.run(sqlBarShows);

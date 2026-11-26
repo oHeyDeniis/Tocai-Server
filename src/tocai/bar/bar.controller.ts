@@ -8,6 +8,7 @@ import {
     Req,
     UseGuards,
     Query,
+    Patch,
 } from "@nestjs/common";
 import { Request } from "express";
 import { BarService } from "./bar.service.js";
@@ -79,5 +80,43 @@ export class BarController {
     @Post("login")
     async login(@Body() req: { email: string; password: string }) {
         return this.authService.loginBar(req.email, req.password);
+    }
+    @UseGuards(JwtAuthGuard)
+    @Get("me")
+    async getMyBar(@Req() req: Request & { user: JwtPayload }) {
+        const bar = await this.barService.getBarByUuid(req.user.sub);
+        return { bar };
+    }
+
+    @UseGuards(JwtAuthGuard)
+    @Patch("me")
+    async updateMyBar(
+        @Req() req: Request & { user: JwtPayload },
+        @Body()
+        body: {
+            name?: string;
+            owner?: string;
+            cnpj?: string;
+            address?: string;
+            latitude?: number;
+            longitude?: number;
+        },
+    ) {
+        const bar = await this.barService.updateBar(req.user.sub, body);
+        return { message: "Perfil atualizado com sucesso.", bar };
+    }
+    @UseGuards(JwtAuthGuard)
+    @Patch("show/:uuid/status")
+    async updateShowStatus(
+        @Req() req: Request & { user: JwtPayload },
+        @Param("uuid") uuid: string,
+        @Body() body: { is_finished: boolean },
+    ) {
+        const show = await this.barService.updateShowStatus(
+            uuid,
+            req.user.sub,
+            Boolean(body?.is_finished),
+        );
+        return { show };
     }
 }
