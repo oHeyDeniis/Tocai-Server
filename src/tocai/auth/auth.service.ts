@@ -1,16 +1,29 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { BarService } from '../bar/bar.service.js';
 import { SingerService } from '../singer/singer.service.js';
+import { ClientService } from '../client/client.service.js';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly jwtService: JwtService,
+    @Inject(forwardRef(() => BarService))
     private readonly barService: BarService,
-    private readonly singerService: SingerService
-  ) { }
+    @Inject(forwardRef(() => SingerService))
+    private readonly singerService: SingerService,
+    @Inject(forwardRef(() => ClientService))
+    private readonly clientService: ClientService,
+  ) {}
 
+  async loginClient(client: { uuid: string; email: string }) {
+    const payload = {
+      sub: client.uuid,
+      email: client.email,
+      role: 'client',
+    };
+    return this.jwtService.signAsync(payload);
+  }
   // auth.service.ts
   async loginUnified(email: string, pass: string) {
     // 1. Tenta buscar na tabela de Bares
@@ -45,8 +58,17 @@ export class AuthService {
         singer,
       };
     }
-
-    // 3. Não encontrou em nenhuma das duas tabelas
+    // 3. Tenta buscar na tabela de Clientes
+  const client = await this.clientService.validateClient(email, pass);
+  if (client) {
+    const token = await this.loginClient(client);
+    return {
+      role: 'client',
+      token,
+      client,
+    };
+  }
+    // 4. Não encontrou em nenhuma das duas tabelas
     throw new UnauthorizedException('E-mail ou senha inválidos.');
   }
   async validateBar(email: string, pass: string) {
