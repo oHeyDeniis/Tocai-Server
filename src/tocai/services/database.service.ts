@@ -21,7 +21,6 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this.db.close();
   }
 
-  // Exemplo de criação de tabela com SQL puro
   async createTable() {
     await this.db.run(`PRAGMA foreign_keys = ON`);
 

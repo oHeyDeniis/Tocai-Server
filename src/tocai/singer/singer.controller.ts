@@ -24,9 +24,49 @@ export class SingerController {
         private readonly singerService: SingerService,
         private readonly authService: AuthService,
     ) { }
-
     @Post("register")
     async register(@Body() body: RegisterSingerInput) {
+        const emailExists = await this.singerService.hasSingerWithEmail(body.email);
+        if (emailExists) {
+            throw new ConflictException("Já existe um cantor cadastrado com este e-mail.");
+        }
+
+        const cpfExists = await this.singerService.hasSingerWithCpf(body.cpf);
+        if (cpfExists) {
+            throw new ConflictException("Já existe um cantor cadastrado com este CPF.");
+        }
+
+        const singer = await this.singerService.registerSinger(body);
+        const token = await this.authService.loginSinger(singer);
+
+        return {
+            message: "Cantor cadastrado com sucesso.",
+            singer,
+            token,
+        };
+    }
+
+    @Post("login")
+    async login(@Body() body: LoginSingerInput) {
+        console.log("singer" + body)
+        const singer = await this.singerService.validateSinger(
+            body.email,
+            body.password,
+        );
+
+        if (!singer) {
+            throw new UnauthorizedException("E-mail ou senha inválidos.");
+        }
+
+        const token = await this.authService.loginSinger(singer);
+
+        return {
+            singer,
+            token,
+        };
+    }
+    @Post("registerOLD")
+    async registerOLD(@Body() body: RegisterSingerInput) {
         const emailExists = await this.singerService.hasSingerWithEmail(body.email);
         if (emailExists) {
             throw new ConflictException("Já existe um cantor cadastrado com este e-mail.");
@@ -44,8 +84,8 @@ export class SingerController {
         };
     }
 
-    @Post("login")
-    async login(@Body() body: LoginSingerInput) {
+    @Post("loginOLD")
+    async loginOLD(@Body() body: LoginSingerInput) {
         const singer = await this.singerService.validateSinger(
             body.email,
             body.password,
@@ -85,10 +125,7 @@ export class SingerController {
         return this.singerService.getSingerShows(singerUuid);
     }
 
-    @Get(":uuid")
-    async getByUuid(@Param("uuid") uuid: string) {
-        return this.singerService.getSingerByUuid(uuid);
-    }
+
     @Get()
     async listAll() {
         const singers = await this.singerService.listSingers();
@@ -100,7 +137,10 @@ export class SingerController {
         const songs = await this.singerService.getRepertoire(req.user.sub);
         return { songs };
     }
-
+    @Get(":uuid")
+    async getByUuid(@Param("uuid") uuid: string) {
+        return this.singerService.getSingerByUuid(uuid);
+    }
     @UseGuards(JwtAuthGuard)
     @Post("me/repertoire")
     async addMyRepertoireSong(

@@ -74,11 +74,37 @@ export class BarController {
         }
 
         await this.barService.registerBar(req);
+
+        // Já autentica e retorna { message, access_token, bar }
+        const authData = await this.authService.loginBar(req.email, req.password);
+
+        return {
+            ...authData,
+            message: "Bar registrado com sucesso.",
+        };
+    }
+    @Post("registerOLD")
+    async registerOLD(@Body() req: {
+        name: string;
+        owner: string;
+        cnpj: string;
+        address: string;
+        latitude: number;
+        longitude: number;
+        password: string;
+        email: string;
+    }) {
+        if (await this.barService.hasBarWithEmail(req.email)) {
+            throw new ConflictException("Bar com este email já existe.");
+        }
+
+        await this.barService.registerBar(req);
         return { message: "Bar registrado com sucesso." };
     }
 
     @Post("login")
     async login(@Body() req: { email: string; password: string }) {
+        console.log(req);
         return this.authService.loginBar(req.email, req.password);
     }
     @UseGuards(JwtAuthGuard)

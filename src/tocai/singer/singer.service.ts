@@ -11,6 +11,7 @@ import {
 export class SingerService {
     constructor(private readonly db: DatabaseService) { }
 
+  
     async registerSinger(data: RegisterSingerInput): Promise<SafeSinger> {
         const uuid = this.generateUUID();
         const desc = data.desc ?? "";

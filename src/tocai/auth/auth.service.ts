@@ -1,14 +1,54 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { BarService } from '../bar/bar.service.js';
+import { SingerService } from '../singer/singer.service.js';
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly jwtService: JwtService,
     private readonly barService: BarService,
-  ) {}
+    private readonly singerService: SingerService
+  ) { }
 
+  // auth.service.ts
+  async loginUnified(email: string, pass: string) {
+    // 1. Tenta buscar na tabela de Bares
+    const bar = await this.barService.getBarByEmail(email);
+    if (bar) {
+      if (bar.password !== pass) {
+        throw new UnauthorizedException('E-mail ou senha inválidos.');
+      }
+
+      const { password, ...barWithoutPassword } = bar;
+      const token = await this.jwtService.signAsync({
+        sub: bar.uuid,
+        email: bar.email,
+        role: 'bar',
+      });
+
+      return {
+        role: 'bar', // <-- Informa ao app o tipo de usuário
+        token,
+        bar: barWithoutPassword,
+      };
+    }
+
+    // 2. Se não for bar, tenta buscar na tabela de Cantores
+    const singer = await this.singerService.validateSinger(email, pass);
+    if (singer) {
+      const token = await this.loginSinger(singer);
+
+      return {
+        role: 'singer', // <-- Informa ao app o tipo de usuário
+        token,
+        singer,
+      };
+    }
+
+    // 3. Não encontrou em nenhuma das duas tabelas
+    throw new UnauthorizedException('E-mail ou senha inválidos.');
+  }
   async validateBar(email: string, pass: string) {
     const bar = await this.barService.getBarByEmail(email);
 
@@ -26,8 +66,24 @@ export class AuthService {
     const { password, ...barWithoutPassword } = bar;
     return barWithoutPassword;
   }
-
   async loginBar(email: string, pass: string) {
+    const bar = await this.validateBar(email, pass);
+
+    const payload = {
+      sub: bar.uuid,
+      email: bar.email,
+      role: 'bar',
+    };
+
+    const token = await this.jwtService.signAsync(payload);
+
+    return {
+      message: 'Login bem-sucedido.',
+      token, // <-- alterado de access_token para token
+      bar,
+    };
+  }
+  async loginBarOLD(email: string, pass: string) {
     const bar = await this.validateBar(email, pass);
 
     const payload = {
@@ -43,5 +99,14 @@ export class AuthService {
       access_token,
       bar,
     };
+  }
+  async loginSinger(singer: { uuid: string; email: string }) {
+    const payload = {
+      sub: singer.uuid,
+      email: singer.email,
+      role: 'singer',
+    };
+
+    return this.jwtService.signAsync(payload);
   }
 }
