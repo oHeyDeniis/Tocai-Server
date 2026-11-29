@@ -4,24 +4,23 @@ import { ExpressAdapter } from '@nestjs/platform-express';
 import express, { Request, Response } from 'express';
 import { AppModule } from './app.module.js';
 
+const server = express();
+let cachedApp: express.Express | null = null;
 
-const expressServer = express();
-let cachedHandler: ((req: Request, res: Response) => void) | null = null;
-
-async function getExpressHandler() {
-  if (!cachedHandler) {
-    const app = await NestFactory.create(
+async function bootstrapServer() {
+  if (!cachedApp) {
+    const nestApp = await NestFactory.create(
       AppModule,
-      new ExpressAdapter(expressServer),
+      new ExpressAdapter(server),
     );
-    app.enableCors();
-    await app.init();
-    cachedHandler = expressServer;
+    nestApp.enableCors();
+    await nestApp.init();
+    cachedApp = server;
   }
-  return cachedHandler;
+  return cachedApp;
 }
 
-export default async function vercelHandler(req: Request, res: Response) {
-  const handler = await getExpressHandler();
-  return handler(req, res);
+export default async function handler(req: Request, res: Response) {
+  const app = await bootstrapServer();
+  return app(req, res);
 }
