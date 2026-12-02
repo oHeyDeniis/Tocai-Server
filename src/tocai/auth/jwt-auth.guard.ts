@@ -1,45 +1,56 @@
 import {
     CanActivate,
     ExecutionContext,
-    ForbiddenException,
     Injectable,
     UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { Request } from "express";
 
+export type UserRole = "bar" | "singer" | "client";
+
 export interface JwtPayload {
     sub: string;
     email: string;
-    role: "bar" | "singer";
+    role: UserRole;
+}
+
+export interface AuthenticatedRequest extends Request {
+    user: JwtPayload;
 }
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-    constructor(private readonly jwtService: JwtService) {}
+    constructor(private readonly jwtService: JwtService) { }
 
+    /**
+     * Valida o token Bearer JWT e anexa o payload decodificado em request.user.
+     */
     async canActivate(context: ExecutionContext): Promise<boolean> {
-        const request = context.switchToHttp().getRequest<Request>();
-        const authHeader = request.headers.authorization;
+        const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+        const token = this.extractBearerToken(request);
 
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        if (!token) {
             throw new UnauthorizedException("Token não informado.");
         }
 
-        const token = authHeader.slice(7).trim();
-
         try {
             const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-            if (payload.role !== "bar") {
-                throw new ForbiddenException("Acesso permitido apenas para bares.");
-            }
-            (request as Request & { user: JwtPayload }).user = payload;
+            request.user = payload;
             return true;
-        } catch (err) {
-            if (err instanceof ForbiddenException) {
-                throw err;
-            }
+        } catch {
             throw new UnauthorizedException("Token inválido ou expirado.");
         }
+    }
+
+    /**
+     * Extrai o token do cabeçalho Authorization no formato "Bearer <token>".
+     */
+    private extractBearerToken(request: Request): string | null {
+        const authHeader = request.headers.authorization;
+        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        return authHeader.slice(7).trim();
     }
 }
